@@ -56,7 +56,16 @@ struct Token
                 break;
         }
 
-        return "( " + lexeme_ + " " + std::string{ temp } + " )";
+        constexpr std::size_t StrLenOfParenthesesAndSpaces { 5 };
+        std::string result;
+        result.reserve(lexeme_.size() + temp.size() + StrLenOfParenthesesAndSpaces);
+        result += "( ";
+        result += lexeme_;
+        result += " ";
+        result += temp;
+        result += " )";
+
+        return result;
     }
 };
 
