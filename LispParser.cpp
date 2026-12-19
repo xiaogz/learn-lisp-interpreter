@@ -1,6 +1,9 @@
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <ostream>
+#include <stack>
+#include <stdexcept>
 #include <vector>
 
 constexpr int SUCCESS { 0 };
@@ -150,8 +153,6 @@ std::vector<Token> Lex(std::istream& input)
         buffer.clear();
     };
 
-    static constexpr char ch_doublequote { '"' };
-
     char ch;
     while (input.get(ch))
     {
@@ -215,9 +216,119 @@ std::vector<Token> Lex(std::istream& input)
     return tokens;
 }
 
-// TODO: change return type and implementing building AST
-void Parse(const std::vector<Token>& tokens)
+
+struct ASTNode
 {
+    enum class Type
+    {
+        UNKNOWN,
+        PROGRAM,
+        LIST,
+        SYMBOL,
+        NUMBER,
+        STRING,
+    };
+
+    Type type_ { Type::UNKNOWN };
+    std::string value_ { "" };
+    std::vector<ASTNode> children_;
+
+    ASTNode(Type type)
+        : type_(type)
+    {}
+
+    ASTNode(Type type, std::string_view value)
+        : type_(type), value_(value)
+    {}
+};
+
+ASTNode::Type ConvertToNodeType(const Token::Type tokenType)
+{
+    using NodeType = ASTNode::Type;
+    using TokenType = Token::Type;
+
+    switch (tokenType) {
+        case TokenType::NUMBER:
+            return NodeType::NUMBER;
+        case TokenType::STRING:
+            return NodeType::STRING;
+        case TokenType::SYMBOL:
+            return NodeType::SYMBOL;
+        default:
+            throw std::runtime_error("Invalid token type for conversion to node type.");
+    }
+}
+
+void PrintASTNode(std::ostream& out, const ASTNode& node, std::size_t depth)
+{
+    out << std::string(depth * 2, ' ');
+
+    switch (node.type_) {
+        case ASTNode::Type::UNKNOWN: out << "UNKNOWN"; break;
+        case ASTNode::Type::PROGRAM: out << "PROGRAM"; break;
+        case ASTNode::Type::LIST: out << "LIST"; break;
+        case ASTNode::Type::SYMBOL: out << "SYMBOL " << std::quoted(node.value_); break;
+        case ASTNode::Type::NUMBER: out << "NUMBER " << std::quoted(node.value_); break;
+        case ASTNode::Type::STRING: out << "STRING " << std::quoted(node.value_); break;
+    }
+
+    for (const ASTNode& child : node.children_) {
+        out << '\n';
+        PrintASTNode(out, child, depth + 1);
+    }
+}
+
+std::ostream& operator<<(std::ostream& out, const ASTNode& node)
+{
+    PrintASTNode(out, node, 0);
+    return out;
+}
+
+ASTNode Parse(std::vector<Token>& tokens)
+{
+    using NodeType = ASTNode::Type;
+    using TokenType = Token::Type;
+    ASTNode root { NodeType::PROGRAM };
+    std::stack<ASTNode*> stack;
+    stack.push(&root); // root program node is always on stack
+
+    for (const auto& t : tokens) {
+        switch (t.type_) {
+            case TokenType::LPAREN: {
+                ASTNode& currentLayer { *stack.top() };
+                currentLayer.children_.emplace_back(NodeType::LIST);
+
+                // add new level of stack for just-created List node
+                stack.push(&currentLayer.children_.back());
+
+                break;
+            }
+            case TokenType::RPAREN:
+                if (stack.size() == 1) {
+                    throw std::runtime_error("Found mismatched parentheses.");
+                }
+                stack.pop();
+                break;
+            case TokenType::NUMBER:
+                // intentional fall-through
+            case TokenType::STRING:
+                // intentional fall-through
+            case TokenType::SYMBOL: {
+                ASTNode& currentLayer { *stack.top() };
+
+                currentLayer.children_.emplace_back(ConvertToNodeType(t.type_), t.lexeme_);
+                break;
+            }
+            case TokenType::UNKNOWN:
+                throw std::runtime_error("Unknown token type encountered.");
+        }
+    }
+
+    if (stack.size() != 1) {
+        throw std::runtime_error("Found mismatched parentheses at the end.");
+    }
+
+    return root;
 }
 
 int main(int argc, char* argv[])
@@ -239,11 +350,18 @@ int main(int argc, char* argv[])
         return FAILURE;
     }
 
+    std::cout << "=== tokens ===\n";
     std::cout << tokens << '\n';
 
-    //// TODO
-    //Parse(tokens);
+    if (tokens.empty()) {
+        std::cout << "No tokens were lexed.\n";
+        return SUCCESS;
+    }
 
+    const ASTNode programAST { Parse(tokens) };
+
+    std::cout << "=== AST ===\n";
+    std::cout << programAST << '\n';
 
     return SUCCESS;
 }
