@@ -312,9 +312,9 @@ ASTNode Parse(std::vector<Token>& tokens)
                 stack.pop();
                 break;
             case TokenType::NUMBER:
-                // intentional fall-through
+                [[fallthrough]];
             case TokenType::STRING:
-                // intentional fall-through
+                [[fallthrough]];
             case TokenType::SYMBOL: {
                 ASTNode& currentLayer { *stack.top() };
 
