@@ -1,64 +1,23 @@
 #include "Common.h"
 #include "Lexer.h"
 #include "Parser.h"
+#include "Evaluator.h"
 
 #include <cassert>
 #include <fstream>
 #include <iostream>
-#include <ostream>
-#include <stdexcept>
-#include <variant>
 #include <vector>
-
-using RuntimeValue = std::variant<std::monostate, std::string, std::int64_t, double>;
-
-std::ostream& operator<<(std::ostream& out, const RuntimeValue& value)
-{
-    std::visit([&](const auto& value) {
-        using T = std::decay_t<decltype(value)>;
-
-        if constexpr (std::is_same_v<T, std::monostate>) {
-            out << "Unknown runtime value";
-        } else {
-            out << value;
-        }
-    }, value);
-
-    return out;
-}
-
-RuntimeValue Evaluate(const ASTNode& node)
-{
-    using NodeType = ASTNode::Type;
-
-    switch (node.type_) {
-        case NodeType::NUMBER:
-            break;
-        case NodeType::LIST:
-            break;
-        case NodeType::STRING:
-            break;
-        case NodeType::SYMBOL:
-            break;
-        case NodeType::PROGRAM:
-            // Our parser logic only sets the root node as PROGRAM node type and Interprete() handles that case.
-            // Evaluate() is not expected to handle nested PROGRAM nodes.
-            throw std::runtime_error("Unexpected PROGRAM node type encountered during AST evaluation.");
-        case NodeType::UNKNOWN:
-            [[fallthrough]];
-        default:
-            throw std::runtime_error("Unknown AST node type encounted during evaluation.");
-    }
-}
 
 // Handles program execution.
 void Interprete(const ASTNode& root)
 {
     assert(root.type_ == ASTNode::Type::PROGRAM);
 
+    std::cout << "=== Eval results ===\n";
     for (const auto& cn : root.children_) {
         std::cout << Evaluate(cn) << '\n';
     }
+    std::cout << '\n';
 }
 
 int main(int argc, char* argv[])
@@ -92,6 +51,7 @@ int main(int argc, char* argv[])
 
     std::cout << "=== AST ===\n";
     std::cout << program << '\n';
+    std::cout << '\n';
 
     Interprete(program);
 
