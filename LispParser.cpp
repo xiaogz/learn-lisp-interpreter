@@ -358,10 +358,12 @@ int main(int argc, char* argv[])
         return SUCCESS;
     }
 
-    const ASTNode programAST { Parse(tokens) };
+    const ASTNode program { Parse(tokens) };
 
     std::cout << "=== AST ===\n";
-    std::cout << programAST << '\n';
+    std::cout << program << '\n';
+
+    Interprete(program);
 
     return SUCCESS;
 }
