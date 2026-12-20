@@ -335,44 +335,54 @@ ASTNode Parse(std::vector<Token>& tokens)
 
 using RuntimeValue = std::variant<std::monostate, std::string, std::int64_t, double>;
 
-class Environment
+RuntimeValue Evaluate(const ASTNode& node)
 {
-public:
-    RuntimeValue Lookup(const std::string& name) const
-    {
-        const auto it { m_bindings.find(name) };
-        if (it == m_bindings.end()) {
-            throw std::runtime_error("undefined symbol name: " + name);
+    using NodeType = ASTNode::Type;
+
+    switch (node.type_) {
+        case NodeType::PROGRAM: {
+            RuntimeValue result { std::monostate{} };
+            for (const auto& cn : node.children_) {
+                result = Evaluate(cn);
+            }
+            return result;
         }
-
-        return it->second;
+        case NodeType::NUMBER:
+            break;
+        case NodeType::LIST:
+            break;
+        case NodeType::STRING:
+            break;
+        case NodeType::SYMBOL:
+            break;
+        case NodeType::UNKNOWN:
+            [[fallthrough]];
+        default:
+            throw std::runtime_error("Unknown AST node type encounted during evaluation.");
     }
-
-    void Define(const std::string& name, const RuntimeValue value)
-    {
-        m_bindings.insert_or_assign(name, std::move(value));
-    }
-
-    Environment() = default;
-
-    Environment(const Environment&) = delete;
-    Environment operator=(const Environment&) = delete;
-    Environment(Environment&&) = delete;
-    Environment operator=(Environment&&) = delete;
-
-private:
-    std::unordered_map<std::string, RuntimeValue> m_bindings;
-};
-
-RuntimeValue Evaluate(const ASTNode& node, Environment& environment)
-{
 }
 
+std::ostream& operator<<(std::ostream& out, const RuntimeValue& value)
+{
+    std::visit([&](const auto& value) {
+        using T = std::decay_t<decltype(value)>;
+
+        if constexpr (std::is_same_v<T, std::monostate>) {
+            out << "Unknown runtime value";
+        } else {
+            out << value;
+        }
+    }, value);
+
+    return out;
+}
+
+// Handles program execution.
 void Interprete(const ASTNode& root)
 {
-    Environment environment;
+    auto result { Evaluate(root) };
 
-    // TODO
+    std::cout << result << '\n';
 }
 
 int main(int argc, char* argv[])
