@@ -4,6 +4,8 @@
 #include <ostream>
 #include <stack>
 #include <stdexcept>
+#include <unordered_map>
+#include <variant>
 #include <vector>
 
 constexpr int SUCCESS { 0 };
@@ -329,6 +331,48 @@ ASTNode Parse(std::vector<Token>& tokens)
     }
 
     return root;
+}
+
+using RuntimeValue = std::variant<std::monostate, std::string, std::int64_t, double>;
+
+class Environment
+{
+public:
+    RuntimeValue Lookup(const std::string& name) const
+    {
+        const auto it { m_bindings.find(name) };
+        if (it == m_bindings.end()) {
+            throw std::runtime_error("undefined symbol name: " + name);
+        }
+
+        return it->second;
+    }
+
+    void Define(const std::string& name, const RuntimeValue value)
+    {
+        m_bindings.insert_or_assign(name, std::move(value));
+    }
+
+    Environment() = default;
+
+    Environment(const Environment&) = delete;
+    Environment operator=(const Environment&) = delete;
+    Environment(Environment&&) = delete;
+    Environment operator=(Environment&&) = delete;
+
+private:
+    std::unordered_map<std::string, RuntimeValue> m_bindings;
+};
+
+RuntimeValue Evaluate(const ASTNode& node, Environment& environment)
+{
+}
+
+void Interprete(const ASTNode& root)
+{
+    Environment environment;
+
+    // TODO
 }
 
 int main(int argc, char* argv[])
