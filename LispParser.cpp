@@ -1,3 +1,4 @@
+#include <cassert>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -130,7 +131,7 @@ bool IsNumber(std::string_view str)
     return hasDigit;
 }
 
-// I opted to consume the token during lexing and handle the closing parentheses by adding 2 tokens.
+// I opted to consume the token during lexing and handle the parentheses by adding 2 tokens.
 // This simplifies the lexer state machine but complicates REPL implementation (for the 20m recurse pair-programming interview this is infeasible anyways).
 std::vector<Token> Lex(std::istream& input)
 {
@@ -335,33 +336,6 @@ ASTNode Parse(std::vector<Token>& tokens)
 
 using RuntimeValue = std::variant<std::monostate, std::string, std::int64_t, double>;
 
-RuntimeValue Evaluate(const ASTNode& node)
-{
-    using NodeType = ASTNode::Type;
-
-    switch (node.type_) {
-        case NodeType::PROGRAM: {
-            RuntimeValue result { std::monostate{} };
-            for (const auto& cn : node.children_) {
-                result = Evaluate(cn);
-            }
-            return result;
-        }
-        case NodeType::NUMBER:
-            break;
-        case NodeType::LIST:
-            break;
-        case NodeType::STRING:
-            break;
-        case NodeType::SYMBOL:
-            break;
-        case NodeType::UNKNOWN:
-            [[fallthrough]];
-        default:
-            throw std::runtime_error("Unknown AST node type encounted during evaluation.");
-    }
-}
-
 std::ostream& operator<<(std::ostream& out, const RuntimeValue& value)
 {
     std::visit([&](const auto& value) {
@@ -377,12 +351,38 @@ std::ostream& operator<<(std::ostream& out, const RuntimeValue& value)
     return out;
 }
 
+RuntimeValue Evaluate(const ASTNode& node)
+{
+    using NodeType = ASTNode::Type;
+
+    switch (node.type_) {
+        case NodeType::NUMBER:
+            break;
+        case NodeType::LIST:
+            break;
+        case NodeType::STRING:
+            break;
+        case NodeType::SYMBOL:
+            break;
+        case NodeType::PROGRAM:
+            // Our parser logic only sets the root node as PROGRAM node type and Interprete() handles that case.
+            // Evaluate() is not expected to handle nested PROGRAM nodes.
+            throw std::runtime_error("Unexpected PROGRAM node type encountered during AST evaluation.");
+        case NodeType::UNKNOWN:
+            [[fallthrough]];
+        default:
+            throw std::runtime_error("Unknown AST node type encounted during evaluation.");
+    }
+}
+
 // Handles program execution.
 void Interprete(const ASTNode& root)
 {
-    auto result { Evaluate(root) };
+    assert(root.type_ == ASTNode::Type::PROGRAM);
 
-    std::cout << result << '\n';
+    for (const auto& cn : root.children_) {
+        std::cout << Evaluate(cn) << '\n';
+    }
 }
 
 int main(int argc, char* argv[])
