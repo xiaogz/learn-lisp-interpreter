@@ -63,39 +63,49 @@ inline RuntimeValue EvaluateList(const ASTNode& node)
     }
 
     if (op.value_ == "+") {
-        if (node.children_.size() != 3) {
-            throw std::runtime_error("+ expects two arguments");
+        size_t i { 1 };
+
+        double sum { 0 };
+        for (; i < node.children_.size(); ++i) {
+            const RuntimeValue temp { Evaluate(node.children_[i]) };
+            const auto* temp_int { std::get_if<std::int64_t>(&temp) };
+            const auto* temp_double { std::get_if<double>(&temp) };
+            if (!temp_int && !temp_double) {
+                throw std::runtime_error("Expected a number (int or double) in addition operation");
+            }
+            else if (temp_int) {
+                sum += static_cast<double>(*temp_int);
+            }
+            else {
+                // it is a double
+                sum += *temp_double;
+            }
         }
 
-        const RuntimeValue left = Evaluate(node.children_[1]);
-        const RuntimeValue right = Evaluate(node.children_[2]);
+        return sum;
+    }
+    else if (op.value_ == "*")
+    {
+        size_t i { 1 };
 
-        const auto* leftInt = std::get_if<std::int64_t>(&left);
-        const auto* rightInt = std::get_if<std::int64_t>(&right);
-
-        if (leftInt && rightInt) {
-            // Check before adding: signed integer overflow is undefined behavior.
-            if ((*rightInt > 0 && *leftInt > std::numeric_limits<std::int64_t>::max() - *rightInt) ||
-                (*rightInt < 0 && *leftInt < std::numeric_limits<std::int64_t>::min() - *rightInt)) {
-                throw std::overflow_error("integer addition overflow");
+        double product { 1 };
+        for (; i < node.children_.size(); ++i) {
+            const RuntimeValue temp { Evaluate(node.children_[i]) };
+            const auto* temp_int { std::get_if<std::int64_t>(&temp) };
+            const auto* temp_double { std::get_if<double>(&temp) };
+            if (!temp_int && !temp_double) {
+                throw std::runtime_error("Expected a number (int or double) in multiplication operation");
             }
-
-            return *leftInt + *rightInt;
+            else if (temp_int) {
+                product *= static_cast<double>(*temp_int);
+            }
+            else {
+                // it is a double
+                product *= *temp_double;
+            }
         }
 
-        // At least one operand must be a double for a valid mixed-type addition.
-        // Only allows double and std::int64_t types.
-        const auto ToDouble = [](const RuntimeValue& value) -> double {
-            if (const auto* number = std::get_if<double>(&value)) {
-                return *number;
-            }
-            if (const auto* number = std::get_if<std::int64_t>(&value)) {
-                return static_cast<double>(*number);
-            }
-            throw std::runtime_error("+ expects numeric arguments");
-        };
-
-        return ToDouble(left) + ToDouble(right);
+        return product;
     }
 
     throw std::runtime_error("Unknown operator: " + op.value_);
